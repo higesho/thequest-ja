@@ -11,7 +11,7 @@ Steam で販売されている本編と、拡張 Islands of Ice and Fire に対�
 
 | 作品 | 状態 | ダウンロード |
 |---|---|---|
-| ザ・クエスト（The Quest） | 公開中 | [TheQuest_JP.zip](https://github.com/higesho/thequest-ja/releases/tag/thequest-v1.0) |
+| ザ・クエスト（The Quest） | 公開中 | [TheQuest_JP.zip](https://github.com/higesho/thequest-ja/releases/tag/thequest-v1.1) |
 
 入れ方と外し方は、サイトをご覧ください。
 パッチは、ゲームのファイルを書き換えません。配布物には原作のプログラムやデータは入っていません。

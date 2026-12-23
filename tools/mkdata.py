@@ -6,7 +6,7 @@ exec(open("_jp/tools/extract0.py",encoding="utf8").read().split(chr(10)+'if __na
 from gloss import rd
 IDA=re.compile(r"^(base|bres|isle|bmus|bsnd)_[\w\-. ]*$")
 EX=set("base bres bmus bsnd isle expback exppack3 exppack2 exppack1 int worlds exit teleport hole fall ladderdown townportal normal pm am Player".split())|{"The ","the ","an"}
-SKIP=re.compile(r"^(exppack\d|GreetGood|GreetingState\d)$")
+SKIP=re.compile(r"^(exppack\d|Greet(Good|Bad|Living|Undead)|GreetingState\d|NoQuest|[A-Z][A-Za-z]*(Shared|Talk))$")   # 内部の名前
 def fnv(b,exe):
     h=0xcbf29ce484222325
     for c in (b"E" if exe else b"")+b:h=((h^c)*0x100000001b3)&0xffffffffffffffff

@@ -18,6 +18,16 @@ typedef void(__fastcall *NA_t)(void *, int, int, void *, void *, void *, void **
 static void __fastcall h_na(void *t, int d, int id, void *a, void *b, void *c, void **o) { if (g_eng != t) glog("engine %p (was %p)", t, g_eng); g_eng = t; o_na(t, d, id, a, b, c, o); }
 typedef void *(__fastcall *IN_t)(void *, int); static IN_t o_in; static void *__fastcall h_in(void *t, int d) { g_eng = t; return o_in(t, d); }
 static char g_scr[512];
+/* 押した扉に鍵と罠を付ける（鍵開けの画面を出すため）: lock 鍵0..15 罠0..15 */
+/* エラーの窓は出さず、記録して終わる */
+static int WINAPI h_mba(HWND h, LPCSTR t, LPCSTR c, UINT f) { glog("MessageBox: %s", t ? t : ""); TerminateProcess(GetCurrentProcess(), 3); return 0; }
+static int WINAPI h_mbw(HWND h, LPCWSTR t, LPCWSTR c, UINT f) { glog("MessageBoxW: %ls", t ? t : L""); TerminateProcess(GetCurrentProcess(), 3); return 0; }
+static int g_lk, g_tr; typedef int(__fastcall *DO_t)(void *, int, void *, uint8_t *, uint8_t *, void *, void *, void *); static DO_t o_do;
+static int __fastcall h_do(void *t, int d, void *a, uint8_t *dr, uint8_t *df, void *x, void *y, void *z)
+{
+    if (g_lk && dr && df) { *(uint16_t *)(dr + 8) = (uint16_t)((*(uint16_t *)(dr + 8) & ~0x3fc0) | g_lk << 6 | g_tr << 10); dr[0xc] |= 2; df[0x3e] = (uint8_t)((df[0x3e] & ~0x7c) | 4 | 0x10); g_lk = 0; glog("lock set"); }
+    return o_do(t, d, a, dr, df, x, y, z);
+}
 static void setv(uint8_t *v, const char *s)
 {
     int n = (int)strlen(s), num = *s == '-' || (*s >= '0' && *s <= '9'); memset(v, 0, 0x20); *(uint32_t *)(v + 0x14) = 15;
@@ -26,10 +36,12 @@ static void setv(uint8_t *v, const char *s)
     *(uint32_t *)(v + 0x10) = n; v[0x1c] = 1;
 }
 typedef int(__fastcall *OU_t)(void *, int, const char *, int, void *, void *, void *, void **);
+const char *test_scr(const char *);
 static void runscr(void) /* scr 対象 命令(16進) 引数… */
 {
-    static uint8_t v[3][0x20]; char ob[100] = "player", a[3][200] = { "", "", "" }; int id = 0, r = -1; void *out = 0;
-    sscanf(g_scr, "%99s %x %199s %199s %199s", ob, &id, a[0], a[1], a[2]); setv(v[0], a[0]); setv(v[1], a[1]); setv(v[2], a[2]);
+    static uint8_t v[3][0x20]; char ob[100] = "player", a[3][400] = { "", "", "" }; int id = 0, r = -1; void *out = 0;
+    sscanf(g_scr, "%99s %x %399s %399s %399s", ob, &id, a[0], a[1], a[2]); setv(v[0], a[0]); setv(v[1], a[1]); setv(v[2], a[2]);
+    for (char *q = a[1]; *q; q++) if (*q == 0x7e) *q = 0x20; setv(v[1], id == 0xfe ? test_scr(a[1]) : a[1]); /* 文の中の空白は ~ で渡す */
     if (g_eng) r = ((OU_t)((char *)GetModuleHandleW(0) + 0xc9d60))(g_eng, 0, ob, id, v[0], v[1], v[2], &out);
     glog("scr %s eng %p -> %d", g_scr, g_eng, r);
 }
@@ -153,6 +165,7 @@ static DWORD WINAPI th(LPVOID x)
             else if (!strcmp(c, "rclick")) { g_mx = atoi(a); g_my = n; mouse(WM_MOUSEMOVE, 0); Sleep(80); mouse(WM_RBUTTONDOWN, MK_RBUTTON); Sleep(100); mouse(WM_RBUTTONUP, 0); Sleep(80); }
             else if (!strcmp(c, "wheel")) { POINT q; q.x = g_mx; q.y = g_my; ClientToScreen(g_hwnd, &q); PostMessageW(g_hwnd, WM_MOUSEWHEEL, (WPARAM)(atoi(a) * 120) << 16, MAKELPARAM(q.x, q.y)); Sleep(80); }
             else if (!strcmp(c, "scr")) { strcpy(g_scr, l + 4); g_scr[strcspn(g_scr, "\r\n")] = 0; PostMessageW(g_hwnd, WM_APP + 77, 0, 0); Sleep(300); }
+            else if (!strcmp(c, "lock")) sscanf(l + 5, "%d %d", &g_lk, &g_tr);
             else if (!strcmp(c, "wait")) Sleep(atoi(a));
             else if (!strcmp(c, "where")) { HANDLE t = OpenThread(THREAD_ALL_ACCESS, 0, g_main); CONTEXT x; uint32_t b = (uint32_t)GetModuleHandleA(0), *sp; int i, k = 0; HMODULE m = 0; char mn[MAX_PATH] = ""; static uint32_t st[3000];
                 SuspendThread(t); x.ContextFlags = CONTEXT_FULL; GetThreadContext(t, &x); sp = (uint32_t *)x.Esp; for (i = 0; i < 3000; i++) st[i] = IsBadReadPtr(sp + i, 4) ? 0 : sp[i]; ResumeThread(t);
@@ -199,6 +212,8 @@ void test_late(HMODULE e)
     iat_hook(e, "user32.dll", "SetForegroundWindow", h_yes, 0); iat_hook(e, "user32.dll", "BringWindowToTop", h_yes, 0); iat_hook(e, "user32.dll", "SetFocus", h_me, 0); iat_hook(e, "user32.dll", "SetActiveWindow", h_me, 0); iat_hook(e, "user32.dll", "SetCapture", h_me, 0);
     iat_hook(e, "user32.dll", "GetForegroundWindow", h_fg, 0); iat_hook(e, "user32.dll", "GetFocus", h_fg, 0); iat_hook(e, "user32.dll", "GetActiveWindow", h_fg, 0); iat_hook(e, "user32.dll", "ClipCursor", h_yes, 0); iat_hook(e, "user32.dll", "MonitorFromWindow", h_mon, 0);
     glog("d3d9 %d", iat_hook(e, "d3d9.dll", "Direct3DCreate9", h_d9, (void **)&o_d9));
+    { void *k = (void *)MessageBoxA; MH_CreateHook(k, h_mba, 0); MH_EnableHook(k); k = (void *)MessageBoxW; MH_CreateHook(k, h_mbw, 0); MH_EnableHook(k); }
+    MH_CreateHook((char *)e + 0xf9080, h_do, (void **)&o_do); MH_EnableHook((char *)e + 0xf9080);
     MH_CreateHook((char *)e + 0xca090, h_na, (void **)&o_na); MH_EnableHook((char *)e + 0xca090); MH_CreateHook((char *)e + 0xc7610, h_in, (void **)&o_in); MH_EnableHook((char *)e + 0xc7610);
     g_main = GetCurrentThreadId(); CloseHandle(CreateThread(0, 0, mute, 0, 0, 0)); CloseHandle(CreateThread(0, 0, th, 0, 0, 0));
 }

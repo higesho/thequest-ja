@@ -141,6 +141,9 @@ static const char *scr(const char *s)
 #endif
     return x ? x->jp : s;
 }
+#ifdef TQJP_TEST
+const char *test_scr(const char *s) { return scr(s); }
+#endif
 static void *__fastcall h_sadd(void *t, int d, const char *s) { return o_sadd(t, d, ((uint8_t *)t)[0x1c] ? scr(s) : s); }   /* +1c = 1 なら文字列（0 は数） */
 static void *__fastcall h_sset(void *t, int d, const char *s) { return o_sset(t, d, scr(s)); }
 
